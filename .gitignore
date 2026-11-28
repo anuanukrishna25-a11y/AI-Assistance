@@ -1,0 +1,5 @@
+# Keep your personal API key out of Git
+config.js
+.env
+.DS_Store
+Thumbs.db

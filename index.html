@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Career Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">AI Career Assistant</h1>
+            <p class="brand-subtitle">Powered by Groq <code>gpt-oss-120b</code></p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <span class="privacy-badge" title="Your resume is parsed in browser memory only and never saved to disk or storage.">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            In-Memory Only • Not Stored
+          </span>
+          <button type="button" id="apiKeyBtn" class="btn btn-ghost btn-sm" aria-label="Configure Groq API Key">
+            <span id="apiKeyDot" class="status-dot"></span>
+            API Key
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- Step 1: Resume Upload Card -->
+      <section class="card upload-card" aria-labelledby="uploadHeading">
+        <div class="upload-header">
+          <div>
+            <span class="step-pill">Step 1</span>
+            <h2 id="uploadHeading">Upload Your Resume</h2>
+            <p class="muted-text">Supports PDF or TXT. Processed strictly in memory — refreshing clears everything.</p>
+          </div>
+          <button type="button" id="clearSessionBtn" class="btn btn-outline-danger btn-sm hidden">
+            Clear Resume &amp; Reset
+          </button>
+        </div>
+
+        <!-- Dropzone -->
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload resume PDF or TXT file">
+          <input type="file" id="resumeFileInput" accept=".pdf,.txt,application/pdf,text/plain" hidden />
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </div>
+          <p class="dropzone-title">Drop your resume here, or <span class="link-accent">browse files</span></p>
+          <p class="dropzone-hint">PDF (text or scanned via OCR) or TXT • Max 5 MB • Never stored or saved</p>
+        </div>
+
+        <div id="pasteToggleRow" class="paste-toggle-row">
+          <button type="button" id="togglePasteBtn" class="btn-link">Or paste resume text instead</button>
+        </div>
+
+        <div id="pasteResumeBox" class="paste-box hidden">
+          <div class="form-group">
+            <label for="pastedResumeInput">Paste Resume Text <span class="optional-tag">(Stays in browser memory only)</span></label>
+            <textarea id="pastedResumeInput" rows="6" placeholder="Paste the plain text of your resume here..."></textarea>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="loadPastedResumeBtn" class="btn btn-primary btn-sm">Use Pasted Resume</button>
+            <button type="button" id="cancelPasteBtn" class="btn btn-ghost btn-sm">Cancel</button>
+          </div>
+        </div>
+
+        <!-- Parse Status / Loaded State -->
+        <div id="resumeLoadedBar" class="resume-loaded hidden">
+          <div class="resume-file-meta">
+            <div class="file-badge" aria-hidden="true">DOC</div>
+            <div>
+              <div id="resumeFileName" class="file-name">resume.pdf</div>
+              <div id="resumeStats" class="file-stats">0 words • Ready</div>
+            </div>
+          </div>
+          <div class="resume-file-actions">
+            <button type="button" id="togglePreviewBtn" class="btn btn-ghost btn-sm">Preview Text</button>
+            <button type="button" id="replaceFileBtn" class="btn btn-secondary btn-sm">Replace File</button>
+          </div>
+        </div>
+
+        <div id="uploadError" class="alert alert-error hidden" role="alert"></div>
+
+        <div id="resumePreviewBox" class="resume-preview hidden">
+          <div class="preview-header">
+            <span>Extracted Resume Text (Read-Only Memory Buffer)</span>
+            <button type="button" id="closePreviewBtn" class="btn-icon-close" aria-label="Close preview">&times;</button>
+          </div>
+          <pre id="resumePreviewText"></pre>
+        </div>
+      </section>
+
+      <!-- Step 2: Tool Navigation -->
+      <section class="tools-section" aria-label="Career Tools">
+        <div class="tabs-bar" role="tablist" aria-label="AI Career Assistant Tools">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-ats" id="tab-ats" data-tab="ats">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span>ATS Screener</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-improver" id="tab-improver" data-tab="improver">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+            <span>Resume Improver</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-interview" id="tab-interview" data-tab="interview">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span>Mock Interview</span>
+          </button>
+        </div>
+
+        <!-- Prompt banner when no resume is uploaded -->
+        <div id="noResumeBanner" class="alert alert-info">
+          Upload a PDF or TXT resume above to unlock ATS Screening, Resume Rewriting &amp; Cover Letters, and Mock Interviews.
+        </div>
+
+        <!-- PANEL 1: ATS SCREENER -->
+        <div id="panel-ats" class="card tool-panel active" role="tabpanel" aria-labelledby="tab-ats">
+          <div class="panel-header">
+            <h2>ATS Screener</h2>
+            <p class="muted-text">Paste a job description to see your match score out of 100, matched keywords, and missing keywords.</p>
+          </div>
+
+          <div class="form-group">
+            <label for="atsJobDesc">Target Job Description</label>
+            <textarea id="atsJobDesc" rows="7" placeholder="Paste the full job description here (requirements, responsibilities, skills)..."></textarea>
+          </div>
+
+          <div class="panel-actions">
+            <button type="button" id="runAtsBtn" class="btn btn-primary" disabled>
+              Analyze ATS Match
+            </button>
+          </div>
+
+          <div id="atsError" class="alert alert-error hidden" role="alert"></div>
+          <div id="atsLoading" class="loading-box hidden" aria-live="polite">
+            <div class="spinner"></div>
+            <span>Scanning resume against job description with <code>gpt-oss-120b</code>...</span>
+          </div>
+
+          <div id="atsResults" class="results-area hidden" aria-live="polite">
+            <div class="ats-score-card">
+              <div class="gauge-wrap">
+                <svg class="score-gauge" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="gauge-bg" cx="60" cy="60" r="52"></circle>
+                  <circle id="atsGaugeFill" class="gauge-fill" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="326.73"></circle>
+                </svg>
+                <div class="gauge-label">
+                  <span id="atsScoreNum" class="gauge-number">0</span>
+                  <span class="gauge-denom">/ 100</span>
+                </div>
+              </div>
+              <div class="ats-score-details">
+                <span id="atsTierBadge" class="tier-badge">Match Rating</span>
+                <h3>ATS Compatibility Summary</h3>
+                <p id="atsSummaryText"></p>
+              </div>
+            </div>
+
+            <div class="keywords-grid">
+              <div class="subcard">
+                <h4 class="subcard-title text-danger">Missing Keywords &amp; Skills</h4>
+                <p class="muted-small">Consider adding these authentically if you have relevant experience.</p>
+                <div id="atsMissingChips" class="chip-list"></div>
+              </div>
+              <div class="subcard">
+                <h4 class="subcard-title text-success">Matched Keywords</h4>
+                <p class="muted-small">Keywords from the job description already present in your resume.</p>
+                <div id="atsMatchedChips" class="chip-list"></div>
+              </div>
+            </div>
+
+            <div class="subcard">
+              <h4 class="subcard-title">Actionable Recommendations</h4>
+              <ul id="atsRecommendations" class="bullet-list"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 2: RESUME IMPROVER -->
+        <div id="panel-improver" class="card tool-panel hidden" role="tabpanel" aria-labelledby="tab-improver">
+          <div class="panel-header">
+            <h2>Resume Improver &amp; Cover Letter</h2>
+            <p class="muted-text">Transform weak resume bullets into high-impact achievements and generate a tailored cover letter.</p>
+          </div>
+
+          <div class="two-col-inputs">
+            <div class="form-group">
+              <label for="improverRole">Target Role / Company <span class="optional-tag">(Optional)</span></label>
+              <input type="text" id="improverRole" placeholder="e.g., Senior Frontend Engineer at Acme" />
+            </div>
+            <div class="form-group">
+              <label for="coverLetterTone">Cover Letter Tone</label>
+              <select id="coverLetterTone">
+                <option value="Professional & Confident">Professional &amp; Confident</option>
+                <option value="Enthusiastic & Modern">Enthusiastic &amp; Modern</option>
+                <option value="Concise & Executive">Concise &amp; Executive</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="improverJd">Job Description Context <span class="optional-tag">(Optional — helps tailor rewrites &amp; cover letter)</span></label>
+            <textarea id="improverJd" rows="4" placeholder="Optionally paste the job description you're applying for..."></textarea>
+          </div>
+
+          <div class="panel-actions btn-row">
+            <button type="button" id="rewriteBulletsBtn" class="btn btn-primary" disabled>
+              Rewrite Weak Resume Lines
+            </button>
+            <button type="button" id="generateCoverBtn" class="btn btn-secondary" disabled>
+              Write Cover Letter
+            </button>
+          </div>
+
+          <div id="improverError" class="alert alert-error hidden" role="alert"></div>
+          <div id="improverLoading" class="loading-box hidden" aria-live="polite">
+            <div class="spinner"></div>
+            <span id="improverLoadingText">Analyzing your resume with <code>gpt-oss-120b</code>...</span>
+          </div>
+
+          <!-- Rewritten Bullets Output -->
+          <div id="rewritesResult" class="results-area hidden" aria-live="polite">
+            <div class="section-heading-row">
+              <h3>Rewritten Resume Lines</h3>
+            </div>
+            <div id="rewritesList" class="rewrites-stack"></div>
+          </div>
+
+          <!-- Cover Letter Output -->
+          <div id="coverLetterResult" class="results-area hidden" aria-live="polite">
+            <div class="section-heading-row">
+              <h3>Generated Cover Letter</h3>
+              <div class="btn-row">
+                <button type="button" id="copyCoverBtn" class="btn btn-ghost btn-sm">Copy Text</button>
+                <button type="button" id="downloadCoverBtn" class="btn btn-ghost btn-sm">Download .txt</button>
+              </div>
+            </div>
+            <div id="coverLetterBody" class="cover-letter-paper"></div>
+          </div>
+        </div>
+
+        <!-- PANEL 3: MOCK INTERVIEW -->
+        <div id="panel-interview" class="card tool-panel hidden" role="tabpanel" aria-labelledby="tab-interview">
+          <div class="panel-header">
+            <h2>Mock Interview</h2>
+            <p class="muted-text">Practice with resume-specific interview questions and receive instant scores and coaching on every answer.</p>
+          </div>
+
+          <!-- Setup State -->
+          <div id="interviewSetup">
+            <div class="two-col-inputs">
+              <div class="form-group">
+                <label for="interviewFocus">Interview Style</label>
+                <select id="interviewFocus">
+                  <option value="Balanced (Experience, Skills & Behavioral)">Balanced (Experience, Skills &amp; Behavioral)</option>
+                  <option value="Technical & Skills Deep-Dive">Technical &amp; Skills Deep-Dive</option>
+                  <option value="Behavioral (STAR Method)">Behavioral (STAR Method)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="interviewCount">Number of Questions</label>
+                <select id="interviewCount">
+                  <option value="3">3 Questions (Quick)</option>
+                  <option value="5" selected>5 Questions (Standard)</option>
+                  <option value="7">7 Questions (Thorough)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="interviewRole">Target Role <span class="optional-tag">(Optional)</span></label>
+              <input type="text" id="interviewRole" placeholder="e.g., Product Manager, Data Analyst, Full-Stack Developer" />
+            </div>
+
+            <div class="panel-actions">
+              <button type="button" id="startInterviewBtn" class="btn btn-primary" disabled>
+                Start Mock Interview
+              </button>
+            </div>
+          </div>
+
+          <div id="interviewError" class="alert alert-error hidden" role="alert"></div>
+          <div id="interviewLoading" class="loading-box hidden" aria-live="polite">
+            <div class="spinner"></div>
+            <span id="interviewLoadingText">Preparing tailored question...</span>
+          </div>
+
+          <!-- Active Question Flow -->
+          <div id="interviewActive" class="hidden" aria-live="polite">
+            <div class="interview-progress-bar">
+              <div class="progress-meta">
+                <span id="interviewProgressLabel" class="progress-label">Question 1 of 5</span>
+                <span id="interviewCategoryBadge" class="category-badge">Experience</span>
+              </div>
+              <div class="progress-track">
+                <div id="interviewProgressFill" class="progress-fill" style="width: 20%"></div>
+              </div>
+            </div>
+
+            <div class="question-box">
+              <h3 id="interviewQuestionText"></h3>
+              <p id="interviewQuestionContext" class="muted-small"></p>
+            </div>
+
+            <div id="answerFormArea">
+              <div class="form-group">
+                <label for="interviewAnswerInput">Your Answer</label>
+                <textarea id="interviewAnswerInput" rows="5" placeholder="Type your response here as you would speak it in an interview..."></textarea>
+              </div>
+              <div class="panel-actions btn-row">
+                <button type="button" id="submitAnswerBtn" class="btn btn-primary">Submit Answer for Scoring</button>
+                <button type="button" id="restartInterviewBtn" class="btn btn-ghost">End / Restart</button>
+              </div>
+            </div>
+
+            <!-- Feedback for current question -->
+            <div id="answerFeedbackArea" class="feedback-card hidden">
+              <div class="feedback-score-row">
+                <div>
+                  <span class="muted-small">Answer Score</span>
+                  <div class="feedback-score-value"><span id="answerScoreNum">0</span> / 10</div>
+                </div>
+                <span id="answerScoreVerdict" class="tier-badge">Good</span>
+              </div>
+
+              <div class="feedback-columns">
+                <div>
+                  <h4 class="text-success">What Worked Well</h4>
+                  <ul id="answerStrengthsList" class="bullet-list"></ul>
+                </div>
+                <div>
+                  <h4 class="text-danger">How to Improve</h4>
+                  <ul id="answerImprovementsList" class="bullet-list"></ul>
+                </div>
+              </div>
+
+              <div class="sample-answer-box">
+                <h4>Sample Strong Answer (Tailored to Your Resume)</h4>
+                <p id="answerSampleText"></p>
+              </div>
+
+              <div class="panel-actions btn-row">
+                <button type="button" id="nextQuestionBtn" class="btn btn-primary">Next Question &rarr;</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Final Summary -->
+          <div id="interviewSummary" class="hidden" aria-live="polite">
+            <div class="ats-score-card">
+              <div class="summary-score-circle">
+                <span id="finalAvgScore">0.0</span>
+                <small>/ 10 avg</small>
+              </div>
+              <div class="ats-score-details">
+                <span class="tier-badge tier-strong">Interview Complete</span>
+                <h3>Mock Interview Scorecard</h3>
+                <p id="finalSummaryText" class="muted-text"></p>
+              </div>
+            </div>
+
+            <div id="finalBreakdownList" class="rewrites-stack"></div>
+
+            <div class="panel-actions">
+              <button type="button" id="newInterviewBtn" class="btn btn-primary">Start New Mock Interview</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container">
+        <p>AI Career Assistant • Zero-persistence privacy: resumes exist only in temporary browser memory.</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- API Key Modal -->
+  <div id="apiKeyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">Groq API Key</h3>
+        <button type="button" id="closeModalBtn" class="btn-icon-close" aria-label="Close modal">&times;</button>
+      </div>
+      <p class="muted-text">
+        Requests go directly from your browser to Groq's <code>openai/gpt-oss-120b</code> endpoint. Keys entered here stay in memory only for this session.
+      </p>
+      <div class="form-group">
+        <label for="apiKeyInput">Groq API Key</label>
+        <input type="password" id="apiKeyInput" placeholder="gsk_..." autocomplete="off" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="saveApiKeyBtn" class="btn btn-primary">Use Key for Session</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- PDF.js (UMD build so it works both over HTTP and file://) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <!-- Tesseract.js v5 for automatic in-browser OCR on scanned/image PDFs -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" crossorigin="anonymous"></script>
+  <!-- Optional local config.js (gitignored) -->
+  <script src="config.js" onerror="window.AI_CAREER_CONFIG = window.AI_CAREER_CONFIG || {};"></script>
+  <script src="app.js"></script>
+</body>
+</html>
